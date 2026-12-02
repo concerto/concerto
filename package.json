@@ -22,5 +22,10 @@
     "vitest": "^5.1.1",
     "vue-eslint-parser": "^10.4.2"
   },
+  "resolutions": {
+    "glob": "^14.0.7",
+    "minimatch": "^11.0.10",
+    "tar": "^8.0.5"
+  },
   "packageManager": "yarn@4.13.0"
 }
