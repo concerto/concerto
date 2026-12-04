@@ -85,7 +85,7 @@ gem "devise", "~> 5.0"
 
 # Use Devise OpenID Connect for SSO.
 gem "omniauth-rails_csrf_protection", "~> 2.0"
-gem "omniauth_openid_connect", "~> 0.8.0"
+gem "omniauth_openid_connect", "~> 0.8.1"
 
 # Use pundit to provide authorization checks.
 gem "pundit", "~> 2.5"
