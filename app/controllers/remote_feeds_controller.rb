@@ -7,6 +7,7 @@ class RemoteFeedsController < ApplicationController
 
   def show
     authorize @remote_feed
+    @approved_content = @remote_feed.approved_content.includes(:submissions).load
   end
 
   def new

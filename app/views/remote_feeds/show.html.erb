@@ -78,12 +78,12 @@
         <div class="flex items-center justify-between">
           <h2 class="text-h3 text-neutral-900">Generated Content</h2>
           <span class="text-caption text-neutral-700">
-            <%= pluralize(@remote_feed.content.count, 'item') %>
+            <%= pluralize(@approved_content.size, 'item') %>
           </span>
         </div>
       </div>
 
-      <% unless @remote_feed.content.exists? %>
+      <% if @approved_content.empty? %>
         <div class="text-center py-12">
           <div class="text-neutral-500 mb-4">
             <svg class="mx-auto h-12 w-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -97,7 +97,7 @@
           <% end %>
         </div>
       <% else %>
-        <%= render partial: "contents/grid", locals: {contents: @remote_feed.content} %>
+        <%= render partial: "contents/grid", locals: {contents: @approved_content} %>
       <% end %>
     </div>
   </div>

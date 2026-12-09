@@ -300,7 +300,16 @@ class RemoteFeed < Feed
     end
 
     def destroy_associated_content
-      content_ids = content.pluck(:id)
+      system_user = User.find_by(is_system_user: true)
+      return unless system_user
+
+      # Only destroy feed-managed system-generated content; user-submitted and
+      # unmanaged content is preserved and unlinked by Feed's `dependent: :destroy`.
+      content_ids = content.where(user_id: system_user.id)
+        .select { |record| managed_content?(record, system_user) }
+        .map(&:id)
+      return if content_ids.empty?
+
       Content.where(id: content_ids).destroy_all
     end
 

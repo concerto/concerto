@@ -229,4 +229,76 @@ class RssFeedsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to rss_feed_url(@rss_feed)
     assert_match "could not be refreshed", flash[:alert]
   end
+
+  test "show displays approved content and hides pending and rejected submissions" do
+    approved = RichText.create!(
+      name: "Approved RSS Item",
+      text: "Approved body",
+      render_as: "plaintext",
+      duration: 10,
+      user: users(:system_user)
+    )
+    pending = RichText.create!(
+      name: "Pending User Item",
+      text: "Pending body",
+      render_as: "plaintext",
+      duration: 10,
+      user: users(:non_member)
+    )
+    rejected = RichText.create!(
+      name: "Rejected User Item",
+      text: "Rejected body",
+      render_as: "plaintext",
+      duration: 10,
+      user: users(:non_member)
+    )
+
+    assert Submission.create!(content: approved, feed: @rss_feed).approved?
+    assert Submission.create!(content: pending, feed: @rss_feed).pending?
+    rejected_submission = Submission.create!(content: rejected, feed: @rss_feed)
+    rejected_submission.moderate!(status: :rejected, moderator: @system_admin, reason: "Not appropriate")
+
+    get rss_feed_url(@rss_feed)
+    assert_response :success
+    assert_select "a[href='#{rich_text_path(approved)}']"
+    assert_select "a[href='#{rich_text_path(pending)}']", count: 0
+    assert_select "a[href='#{rich_text_path(rejected)}']", count: 0
+    assert_select "span", text: "1 current item"
+
+    sign_in users(:non_member)
+    get rss_feed_url(@rss_feed)
+    assert_response :success
+    assert_select "a[href='#{rich_text_path(approved)}']"
+    assert_select "a[href='#{rich_text_path(pending)}']", count: 0
+    assert_select "a[href='#{rich_text_path(rejected)}']", count: 0
+    assert_select "span", text: "1 current item"
+  end
+
+  test "show unused count only reflects managed system-generated unused content" do
+    manual_unused = RichText.create!(
+      name: "Manual (unused)",
+      text: "",
+      render_as: "plaintext",
+      end_time: 1.hour.ago,
+      user: users(:regular)
+    )
+    Submission.create!(content: manual_unused, feed: @rss_feed)
+
+    get rss_feed_url(@rss_feed)
+    assert_response :success
+    assert_select "span", text: /unused item/, count: 0
+
+    system_unused = RichText.create!(
+      name: "Yahoo News RSS (unused)",
+      text: "",
+      render_as: "plaintext",
+      end_time: 1.hour.ago,
+      user: users(:system_user)
+    )
+    Submission.create!(content: system_unused, feed: @rss_feed)
+
+    get rss_feed_url(@rss_feed)
+    assert_response :success
+    assert_select "span", text: "1 unused item"
+  end
 end

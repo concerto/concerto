@@ -123,14 +123,24 @@ class RssFeed < Feed
         managed_content.unused.destroy_all
     end
 
+    # Returns system-generated RichText records managed by this RSS feed
+    def managed_content(system_user = User.find_by(is_system_user: true))
+      return content.none unless system_user
+
+      content.where(type: "RichText", user_id: system_user.id)
+    end
+
     private
 
     def destroy_associated_content
-        # Capture content IDs before Rails destroys the submission join.
-        content_ids = content.pluck(:id)
+      # Capture managed content IDs before Rails destroys the submission join.
+      # User-submitted content is preserved and merely unlinked by Feed's
+      # `has_many :submissions, dependent: :destroy`.
+      content_ids = managed_content.pluck(:id)
+      return if content_ids.empty?
 
-        # Directly destroy the content records, not just the association.
-        Content.where(id: content_ids).destroy_all
+      # Directly destroy the content records, not just the association.
+      Content.where(id: content_ids).destroy_all
     end
 
     # Only allow absolute http(s) URLs. Private/internal hostnames and IPs are
@@ -204,11 +214,5 @@ class RssFeed < Feed
       else
         body
       end
-    end
-
-    def managed_content(system_user = User.find_by(is_system_user: true))
-      return content.none unless system_user
-
-      content.where(type: "RichText", user_id: system_user.id)
     end
 end

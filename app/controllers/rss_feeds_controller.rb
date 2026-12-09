@@ -8,6 +8,8 @@ class RssFeedsController < ApplicationController
   # GET /rss_feeds/1 or /rss_feeds/1.json
   def show
     authorize @rss_feed
+    @used_content = @rss_feed.approved_content.used.includes(:submissions).load
+    @unused_count = @rss_feed.managed_content.unused.count
   end
 
   # GET /rss_feeds/new

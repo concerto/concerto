@@ -258,4 +258,48 @@ class RemoteFeedsControllerTest < ActionDispatch::IntegrationTest
     get edit_remote_feed_url(@remote_feed)
     assert_redirected_to new_user_session_url
   end
+
+  test "show displays approved content and hides pending and rejected submissions" do
+    approved = RichText.create!(
+      name: "Approved Remote Item",
+      text: "Approved body",
+      render_as: "plaintext",
+      duration: 10,
+      user: users(:system_user)
+    )
+    pending = RichText.create!(
+      name: "Pending User Item",
+      text: "Pending body",
+      render_as: "plaintext",
+      duration: 10,
+      user: users(:non_member)
+    )
+    rejected = RichText.create!(
+      name: "Rejected User Item",
+      text: "Rejected body",
+      render_as: "plaintext",
+      duration: 10,
+      user: users(:non_member)
+    )
+
+    assert Submission.create!(content: approved, feed: @remote_feed).approved?
+    assert Submission.create!(content: pending, feed: @remote_feed).pending?
+    rejected_submission = Submission.create!(content: rejected, feed: @remote_feed)
+    rejected_submission.moderate!(status: :rejected, moderator: @system_admin, reason: "Not appropriate")
+
+    get remote_feed_url(@remote_feed)
+    assert_response :success
+    assert_select "a[href='#{rich_text_path(approved)}']"
+    assert_select "a[href='#{rich_text_path(pending)}']", count: 0
+    assert_select "a[href='#{rich_text_path(rejected)}']", count: 0
+    assert_select "span", text: "1 item"
+
+    sign_in users(:non_member)
+    get remote_feed_url(@remote_feed)
+    assert_response :success
+    assert_select "a[href='#{rich_text_path(approved)}']"
+    assert_select "a[href='#{rich_text_path(pending)}']", count: 0
+    assert_select "a[href='#{rich_text_path(rejected)}']", count: 0
+    assert_select "span", text: "1 item"
+  end
 end
