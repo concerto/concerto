@@ -339,6 +339,56 @@ class RssFeedTest < ActiveSupport::TestCase
     assert_match(/maximum size/i, error.message)
   end
 
+  test "destroying RSS feed destroys managed content but preserves user-submitted content" do
+    feed = RssFeed.create!(name: "Test Feed", url: "https://example.com/rss", group: groups(:feed_one_owners))
+
+    feed.stub :new_items, [ "Item 1", "Item 2" ] do
+      feed.refresh
+    end
+    feed.stub :new_items, [ "Updated Item 1" ] do
+      feed.refresh
+    end
+
+    managed_ids = feed.managed_content.pluck(:id)
+    assert_equal 2, managed_ids.size
+
+    pending_text = RichText.create!(
+      name: "Pending User Item",
+      text: "Pending",
+      render_as: "plaintext",
+      user: users(:non_member)
+    )
+    approved_text = RichText.create!(
+      name: "Approved User Item",
+      text: "Approved",
+      render_as: "plaintext",
+      user: users(:admin)
+    )
+    shared_graphic = Graphic.create!(
+      name: "Shared Poster",
+      duration: 15,
+      user: users(:regular)
+    )
+
+    assert feed.submissions.create!(content: pending_text).pending?
+    assert feed.submissions.create!(content: approved_text).approved?
+    assert feed.submissions.create!(content: shared_graphic).approved?
+    other_submission = feeds(:one).submissions.create!(content: shared_graphic)
+
+    feed_id = feed.id
+    feed.destroy!
+
+    managed_ids.each do |id|
+      assert_nil Content.find_by(id: id), "Managed content #{id} should be destroyed after feed deletion"
+    end
+
+    assert Content.exists?(pending_text.id), "Pending user content should be preserved"
+    assert Content.exists?(approved_text.id), "Approved user content should be preserved"
+    assert Content.exists?(shared_graphic.id), "Shared user graphic should be preserved"
+    assert_equal 0, Submission.where(feed_id: feed_id).count
+    assert Submission.exists?(other_submission.id), "Submission on other feeds should be preserved"
+  end
+
   test "raises FetchError on non-success HTTP status" do
     stub_request(:get, @feed.url).to_return(status: 503, body: "Unavailable")
 

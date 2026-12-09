@@ -556,4 +556,49 @@ class RemoteFeedTest < ActiveSupport::TestCase
     bad = @feed.content.find_by(name: "Evil Redirect")
     assert_not bad.image.attached?
   end
+
+  test "destroying remote feed destroys managed content but preserves user-submitted and unmanaged content" do
+    stub_request(:get, "https://example.com/concerto/contents")
+      .to_return(status: 200, body: @sample_response, headers: { "Content-Type" => "application/json" })
+
+    @feed.refresh
+    managed_ids = @feed.content.reload.pluck(:id)
+    assert_equal 3, managed_ids.size
+
+    pending_text = RichText.create!(
+      name: "Welcome Message",
+      text: "User authored welcome",
+      render_as: "plaintext",
+      user: users(:non_member)
+    )
+    shared_graphic = Graphic.create!(
+      name: "User Flyer",
+      duration: 20,
+      user: users(:regular)
+    )
+    unmanaged_system_text = RichText.create!(
+      name: "Manual System Note",
+      text: "No remote digest",
+      render_as: "plaintext",
+      user: users(:system_user)
+    )
+
+    assert @feed.submissions.create!(content: pending_text).pending?
+    assert @feed.submissions.create!(content: shared_graphic).pending?
+    assert @feed.submissions.create!(content: unmanaged_system_text).approved?
+    other_submission = feeds(:one).submissions.create!(content: shared_graphic)
+
+    feed_id = @feed.id
+    @feed.destroy!
+
+    managed_ids.each do |id|
+      assert_nil Content.find_by(id: id), "Managed content #{id} should be destroyed after feed deletion"
+    end
+
+    assert Content.exists?(pending_text.id), "User-submitted content should be preserved"
+    assert Content.exists?(shared_graphic.id), "Shared user graphic should be preserved"
+    assert Content.exists?(unmanaged_system_text.id), "Unmanaged system content without remote_digest should be preserved"
+    assert_equal 0, Submission.where(feed_id: feed_id).count
+    assert Submission.exists?(other_submission.id), "Submission on other feeds should be preserved"
+  end
 end
