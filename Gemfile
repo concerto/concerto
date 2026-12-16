@@ -71,7 +71,7 @@ group :test do
   gem "selenium-webdriver"
 
   # Mock HTTP requests in tests
-  gem "webmock", "~> 4.3"
+  gem "webmock", "~> 5.1"
 end
 
 # Use Vite & Vue for the frontend player. The legacy (SystemJS) bundle for old
