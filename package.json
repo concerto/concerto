@@ -15,7 +15,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "msw": "^3.0.10",
     "vite": "^8.4.1",
     "vite-plugin-ruby": "^5.2.6",
