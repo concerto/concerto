@@ -1,0 +1,61 @@
+name: Kamal Maintenance
+
+# Manually run a fixed set of Kamal maintenance commands against the demo
+# environment (e.g. upgrading kamal-proxy). Can be triggered from the Actions
+# UI or via `gh workflow run "Kamal Maintenance" -f command="proxy upgrade -y"`.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Kamal command to run
+        type: choice
+        required: true
+        options:
+          - "proxy upgrade -y"
+          - "proxy reboot -y"
+          - "app boot"
+          - "details"
+
+# Serialize maintenance runs and never cancel one mid-way, since that could
+# leave the proxy stopped. Overlap with demo deploys is guarded by Kamal's own
+# deploy lock on the host.
+concurrency:
+  group: kamal-maintenance-demo
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    environment:
+      name: demo
+      url: https://demo.concerto-signage.org/
+    steps:
+      - name: Connect to Tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Run kamal ${{ inputs.command }}
+        # Pass the input through env (not inline interpolation) and rely on
+        # word splitting to turn it into arguments.
+        run: bin/kamal $KAMAL_COMMAND
+        env:
+          KAMAL_COMMAND: ${{ inputs.command }}
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          SECRET_KEY_BASE: ${{ secrets.SECRET_KEY_BASE }}
