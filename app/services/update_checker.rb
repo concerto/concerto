@@ -12,8 +12,11 @@ class UpdateChecker
     Rails.cache.fetch(CACHE_KEY, expires_in: CACHE_TTL) { fetch_from_github }
   end
 
-  def self.update_available?
-    release = latest_release
+  def self.cached_latest_release
+    Rails.cache.read(CACHE_KEY)
+  end
+
+  def self.update_available?(release = latest_release)
     return false unless release
 
     Gem::Version.new(release[:tag]) > Gem::Version.new(APP_VERSION)
