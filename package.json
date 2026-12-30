@@ -13,7 +13,7 @@
     "@vue/test-utils": "^2.6.0",
     "acorn": "^8.19.2",
     "eslint": "^10.17.0",
-    "eslint-plugin-vue": "^10.13.0",
+    "eslint-plugin-vue": "^10.14.0",
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "msw": "^3.0.13",
