@@ -114,6 +114,12 @@ class RichText < Content
     # structure, and each block element or <br> is a line the author asked
     # for. Content that yields no segments has nothing measurable to show.
     def authored_segments
+      return @authored_segments if defined?(@authored_segments)
+
+      @authored_segments = build_authored_segments
+    end
+
+    def build_authored_segments
       unless html?
         length = text.to_s.strip.length
         return length.zero? ? [] : [ length ]
@@ -163,8 +169,8 @@ class RichText < Content
       # measured from the template's background image), so multiplying it by
       # the height gives the width in the same units. Screens are not assumed
       # to be 16:9 — portrait and 4:3 templates work out on their own.
-      height = position.bottom - position.top
-      width = position.aspect_ratio * height
+      height = (position.bottom - position.top).to_f
+      width = position.aspect_ratio.to_f * height
       return Fit.new(font: 0.0, lines: 0, authored: segments.size) unless width.positive? && height.positive?
 
       low = Float::EPSILON

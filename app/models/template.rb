@@ -24,12 +24,13 @@ class Template < ApplicationRecord
   # only describe a shape once combined with this: a half-width box means
   # something very different on a 16:9 canvas than on a square one.
   def aspect_ratio
+    return @aspect_ratio if defined?(@aspect_ratio)
     return DEFAULT_ASPECT_RATIO unless image.attached? && image.analyzed?
 
     width = image.metadata[:width]
     height = image.metadata[:height]
     return DEFAULT_ASPECT_RATIO if width.nil? || height.nil?
 
-    width.fdiv(height)
+    @aspect_ratio = width.fdiv(height)
   end
 end
