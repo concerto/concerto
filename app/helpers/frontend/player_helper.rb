@@ -27,16 +27,21 @@ module Frontend::PlayerHelper
   # Public: Renders the complete tag set for one entrypoint. The detector must
   # precede the fallback so the flag is set before it is read.
   # Skips safari10NoModuleFix -- Safari 10.1 is below our 13.1 floor.
-  def vite_legacy_player_tags(name)
+  def vite_legacy_player_tags(name, force: false)
     return if ViteRuby.instance.dev_server_running?
 
     legacy_name = name.sub(/(\..+)|$/, '-legacy\1')
 
+    polyfills = tag.script(nil, nomodule: !force, crossorigin: true, id: LEGACY_POLYFILL_ID,
+      src: vite_asset_path("legacy-polyfills", type: :virtual))
+    entry = content_tag(:script, SYSTEM_JS_INLINE_CODE.html_safe, nomodule: !force, crossorigin: true,
+      id: LEGACY_ENTRY_ID, data: { src: vite_asset_path(legacy_name, type: :javascript) })
+
+    return safe_join([polyfills, entry]) if force
+
     safe_join [
-      tag.script(nil, nomodule: true, crossorigin: true, id: LEGACY_POLYFILL_ID,
-        src: vite_asset_path("legacy-polyfills", type: :virtual)),
-      content_tag(:script, SYSTEM_JS_INLINE_CODE.html_safe, nomodule: true, crossorigin: true,
-        id: LEGACY_ENTRY_ID, data: { src: vite_asset_path(legacy_name, type: :javascript) }),
+      polyfills,
+      entry,
       content_tag(:script, DETECT_MODERN_BROWSER_CODE.html_safe, type: "module"),
       content_tag(:script, DYNAMIC_FALLBACK_INLINE_CODE.html_safe, type: "module")
     ]
