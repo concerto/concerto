@@ -30,6 +30,7 @@ class Frontend::ContentControllerTest < ActionDispatch::IntegrationTest
       duration: 10,
       config: { render_as: "plaintext" }
     )
+    Submission.create!(content: active_pinned_content, feed: @feed).update!(moderation_status: :approved)
     # Create FieldConfig
     FieldConfig.create!(screen: @screen, field: @field, pinned_content: active_pinned_content)
 
@@ -40,6 +41,27 @@ class Frontend::ContentControllerTest < ActionDispatch::IntegrationTest
     # Should only contain pinned content
     assert_equal 1, data.length
     assert_equal active_pinned_content.id, data.first["id"]
+  end
+
+  test "should ignore unapproved pinned content" do
+    setup_pinned_content_scenario
+
+    unapproved_pinned_content = RichText.create!(
+      name: "Unapproved Pinned Content",
+      text: "Unapproved Pinned Content " * 20,
+      user: users(:admin),
+      duration: 10,
+      config: { render_as: "plaintext" }
+    )
+    Submission.create!(content: unapproved_pinned_content, feed: @feed).update!(moderation_status: :pending)
+    FieldConfig.create!(screen: @screen, field: @field, pinned_content: unapproved_pinned_content)
+
+    get frontend_content_url(screen_id: @screen.id, field_id: @field.id, position_id: @position.id)
+    assert_response :success
+
+    data = response.parsed_body
+    assert_not data.any? { |c| c["id"] == unapproved_pinned_content.id }
+    assert data.any? { |c| c["id"] == @active_subscription_content.id }
   end
 
   test "should fallback to subscriptions if pinned content is expired" do

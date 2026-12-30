@@ -28,9 +28,8 @@ class Frontend::ContentController < Frontend::ApplicationController
   def fetch_pinned_content
     return nil unless @field_config&.pinned_content_id
 
-    # TODO: Refactor this when Content objects support a method to check if they are active or not.
-    pinned = Content.active.find_by(id: @field_config.pinned_content_id)
-    [ pinned ] if pinned
+    pinned = Content.active.approved.find_by(id: @field_config.pinned_content_id)
+    [ pinned ] if pinned&.renderable?
   end
 
   def fetch_subscription_content
