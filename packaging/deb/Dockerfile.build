@@ -78,7 +78,7 @@ RUN set -eux; \
     mkdir -p /usr/local/node; \
     curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
       | tar -xJC /usr/local/node --strip-components=1; \
-    /usr/local/node/bin/corepack enable yarn
+    PATH="/usr/local/node/bin:${PATH}" /usr/local/node/bin/corepack enable yarn
 
 WORKDIR /opt/concerto/app
 

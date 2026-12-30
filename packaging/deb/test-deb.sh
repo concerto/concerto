@@ -37,6 +37,7 @@ test "$env_meta" = "640 root:concerto"
 grep -qE '^SECRET_KEY_BASE=[0-9a-f]{128}$' /etc/concerto/secret.env
 
 echo "=== 3. Database preparation as unprivileged user ==="
+# shellcheck disable=SC2016
 runuser -u concerto -- bash -euo pipefail -c '
   set -a
   source /etc/concerto/secret.env
@@ -70,6 +71,7 @@ test -n "$screen_id"
 echo "Smoke-test screen id: ${screen_id}"
 
 echo "=== 6. Boot server as concerto and probe HTTP endpoints + assets ==="
+# shellcheck disable=SC2016
 runuser -u concerto -- bash -euo pipefail -c '
   set -a
   source /etc/concerto/secret.env
@@ -139,6 +141,7 @@ test "$(cat /etc/concerto/secret.env)" = "$orig_secret"
 grep -qx "# concerto-upgrade-test-marker" /etc/concerto/concerto.env
 test -f /var/lib/concerto/storage/.upgrade-test
 
+# shellcheck disable=SC2016
 runuser -u concerto -- bash -euo pipefail -c '
   set -a
   source /etc/concerto/secret.env
