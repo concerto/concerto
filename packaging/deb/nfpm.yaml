@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=https://nfpm.goreleaser.com/schema.json
+
+name: concerto
+arch: "${ARCH}"
+platform: linux
+version: "${VERSION}"
+section: web
+priority: optional
+
+# TODO: Confirm maintainer contact, license string, and package description.
+maintainer: "Concerto Team <TODO@example.com>"
+description: |
+  Concerto 3 digital signage system
+  Self-contained package bundling Ruby, Rails, gems, and precompiled assets.
+homepage: "https://github.com/concerto/concerto"
+license: "Apache-2.0"
+
+# TODO: Double-check runtime dependencies across Debian 12/13 and Ubuntu 24.04+.
+overrides:
+  deb:
+    depends:
+      - adduser
+      - ca-certificates
+      - libffi8
+      - libjemalloc2
+      - libssl3t64 | libssl3
+      - libvips42t64 | libvips42
+      - libyaml-0-2
+      - sqlite3
+      - zlib1g
+
+scripts:
+  postinstall: packaging/deb/scripts/postinst.sh
+  preremove: packaging/deb/scripts/prerm.sh
+  postremove: packaging/deb/scripts/postrm.sh
+
+contents:
+  # Self-contained runtime (/opt/concerto/ruby, /opt/concerto/bundle, /opt/concerto/app)
+  # Do NOT set file_info.mode on type: tree so executable bits are preserved.
+  - src: tmp/deb/stage/opt/concerto
+    dst: /opt/concerto
+    type: tree
+    file_info:
+      owner: root
+      group: root
+
+  # Helper entrypoints
+  - src: packaging/deb/bin/concerto-server
+    dst: /opt/concerto/bin/concerto-server
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+  - src: packaging/deb/bin/concerto-prepare
+    dst: /opt/concerto/bin/concerto-prepare
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+  - src: packaging/deb/bin/concerto-rails
+    dst: /usr/bin/concerto-rails
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+
+  # systemd unit
+  - src: packaging/deb/concerto.service
+    dst: /lib/systemd/system/concerto.service
+    file_info:
+      mode: 0644
+      owner: root
+      group: root
+
+  # Runtime configuration (pristine Debian conffile; preserved across upgrades)
+  - src: packaging/deb/concerto.env
+    dst: /etc/concerto/concerto.env
+    type: config|noreplace
+    file_info:
+      mode: 0640
+      owner: root
+      group: root
+
+  # FHS symlinks keeping /opt/concerto/app read-only at runtime
+  - src: /var/lib/concerto/storage
+    dst: /opt/concerto/app/storage
+    type: symlink
+  - src: /var/cache/concerto/tmp
+    dst: /opt/concerto/app/tmp
+    type: symlink
+  - src: /var/cache/concerto/log
+    dst: /opt/concerto/app/log
+    type: symlink

@@ -1,0 +1,121 @@
+# syntax=docker/dockerfile:1
+
+# Builds a self-contained /opt/concerto runtime tree on Debian 12 (glibc 2.36)
+# so the resulting .deb runs across Debian 12, Debian 13, Ubuntu 24.04+, and
+# Raspberry Pi OS without relying on distro Ruby packages.
+#
+# TODO: Keep NODE_VERSION in sync with the root Dockerfile (or parameterize both).
+# TODO: Decide whether to cache the compiled Ruby tarball/prefix separately if
+#       rebuilding on every Gem/Yarn change feels slow.
+
+ARG RUBY_VERSION=3.4.13
+ARG NODE_VERSION=20.19.3
+
+FROM debian:12-slim AS ruby-builder
+
+ARG RUBY_VERSION
+
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y \
+      build-essential \
+      autoconf \
+      pkg-config \
+      curl \
+      ca-certificates \
+      xz-utils \
+      libssl-dev \
+      libyaml-dev \
+      zlib1g-dev \
+      libffi-dev && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+
+# Intentionally omit libreadline-dev and libgdbm-dev so Ruby does not link
+# against extra distro shared libraries.
+RUN set -eux; \
+    minor="${RUBY_VERSION%.*}"; \
+    mkdir -p /tmp/ruby-build; \
+    curl -fsSL "https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${RUBY_VERSION}.tar.xz" \
+      | tar -xJC /tmp/ruby-build --strip-components=1; \
+    cd /tmp/ruby-build; \
+    LDFLAGS="-Wl,-rpath,/opt/concerto/ruby/lib" \
+      ./configure \
+        --prefix=/opt/concerto/ruby \
+        --enable-shared \
+        --disable-install-doc; \
+    make -j"$(nproc)"; \
+    make install; \
+    rm -rf /tmp/ruby-build
+
+FROM debian:12-slim AS app-builder
+
+ARG NODE_VERSION
+
+COPY --from=ruby-builder /opt/concerto/ruby /opt/concerto/ruby
+
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y \
+      build-essential \
+      git \
+      pkg-config \
+      curl \
+      ca-certificates \
+      xz-utils \
+      libssl-dev \
+      libyaml-dev \
+      zlib1g-dev \
+      libffi-dev \
+      libvips42 \
+      sqlite3 && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+
+RUN set -eux; \
+    dpkg_arch="$(dpkg --print-architecture)"; \
+    case "${dpkg_arch}" in \
+      amd64) node_arch="x64" ;; \
+      arm64) node_arch="arm64" ;; \
+      *) echo "Unsupported architecture: ${dpkg_arch}" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p /usr/local/node; \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
+      | tar -xJC /usr/local/node --strip-components=1; \
+    /usr/local/node/bin/corepack enable yarn
+
+WORKDIR /opt/concerto/app
+
+ENV PATH="/opt/concerto/ruby/bin:/usr/local/node/bin:${PATH}" \
+    RAILS_ENV="production" \
+    BUNDLE_DEPLOYMENT="1" \
+    BUNDLE_PATH="/opt/concerto/bundle" \
+    BUNDLE_WITHOUT="development:test"
+
+# Install gems
+COPY Gemfile Gemfile.lock vendor ./
+RUN bundle install && \
+    rm -rf /root/.bundle \
+      "${BUNDLE_PATH}"/ruby/*/cache \
+      "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git
+
+# Install JS dependencies for building the Vite frontend player
+COPY package.json yarn.lock .yarnrc.yml ./
+RUN yarn install --immutable
+
+# Copy application source and precompile assets
+COPY . .
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+
+# Drop build-only / dev files and directories replaced by FHS symlinks in nfpm.yaml
+RUN rm -rf \
+      node_modules \
+      test \
+      docs \
+      packaging \
+      storage \
+      tmp \
+      log \
+      .rubocop.yml \
+      eslint.config.js \
+      vitest.config.js \
+      Procfile.dev
+
+FROM scratch AS export
+COPY --from=app-builder /opt/concerto /opt/concerto

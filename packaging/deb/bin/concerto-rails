@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Convenience wrapper for running Rails commands against the installed package,
+# e.g.:
+#   sudo concerto-rails console
+#   sudo concerto-rails db:seed
+#   sudo concerto-rails runner 'puts Screen.count'
+
+if [ "$(id -u)" -eq 0 ]; then
+  exec runuser -u concerto -- "$0" "$@"
+fi
+
+export RAILS_ENV="production"
+export BUNDLE_DEPLOYMENT="1"
+export BUNDLE_PATH="/opt/concerto/bundle"
+export BUNDLE_WITHOUT="development:test"
+export PATH="/opt/concerto/ruby/bin:${PATH}"
+
+if [ -r /etc/concerto/secret.env ]; then
+  set -a
+  # shellcheck source=/dev/null
+  source /etc/concerto/secret.env
+  set +a
+fi
+
+if [ -r /etc/concerto/concerto.env ]; then
+  set -a
+  # shellcheck source=/dev/null
+  source /etc/concerto/concerto.env
+  set +a
+fi
+
+cd /opt/concerto/app
+exec /opt/concerto/ruby/bin/bundle exec ./bin/rails "$@"

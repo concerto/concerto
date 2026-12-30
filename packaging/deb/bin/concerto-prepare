@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p \
+  /var/lib/concerto/storage \
+  /var/cache/concerto/tmp/pids \
+  /var/cache/concerto/tmp/cache \
+  /var/cache/concerto/log
+
+cd /opt/concerto/app
+exec /opt/concerto/ruby/bin/bundle exec ./bin/rails db:prepare
