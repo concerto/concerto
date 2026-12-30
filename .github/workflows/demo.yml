@@ -1,6 +1,7 @@
 name: Deploy Demo
 
 on:
+  workflow_dispatch:
   workflow_run:
     workflows: [ 'CI' ]
     types:
@@ -8,15 +9,14 @@ on:
     branches:
       - main
 
-# Halt any in-progress demo deployments.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # Cancel stale image builds when newer commits finish CI.
+    concurrency:
+      group: deploy-demo-build
+      cancel-in-progress: true
     permissions:
       contents: read
       packages: write
@@ -43,6 +43,11 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Never cancel a live Kamal deploy mid-flight, or its remote deploy lock
+    # can be left stranded on the host. Newer deploys queue behind the active one.
+    concurrency:
+      group: deploy-demo-deploy
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write

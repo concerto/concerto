@@ -1,7 +1,7 @@
 name: Kamal Maintenance
 
 # Manually run a fixed set of Kamal maintenance commands against the demo
-# environment (e.g. upgrading kamal-proxy). Can be triggered from the Actions
+# environment (e.g. upgrading kamal-proxy or clearing a stuck deploy lock). Can be triggered from the Actions
 # UI or via `gh workflow run "Kamal Maintenance" -f command="proxy upgrade -y"`.
 on:
   workflow_dispatch:
@@ -15,6 +15,8 @@ on:
           - "proxy reboot -y"
           - "app boot"
           - "details"
+          - "lock status"
+          - "lock release"
 
 # Serialize maintenance runs and never cancel one mid-way, since that could
 # leave the proxy stopped. Overlap with demo deploys is guarded by Kamal's own
