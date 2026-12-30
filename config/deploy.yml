@@ -2,7 +2,8 @@
 service: concerto
 
 # Name of the container image (use your-user/app-name on external registries).
-image: concerto/concerto
+# Demo builds override this with KAMAL_IMAGE to avoid overwriting release tags.
+image: <%= ENV.fetch("KAMAL_IMAGE", "concerto/concerto") %>
 
 # Deploy to these servers.
 servers:
