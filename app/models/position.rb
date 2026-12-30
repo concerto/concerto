@@ -7,7 +7,7 @@ class Position < ApplicationRecord
   # box's fractional width:height alone doesn't reflect its true shape on a
   # non-square canvas (see Template#aspect_ratio).
   def aspect_ratio
-    (right-left).fdiv(bottom-top) * template.aspect_ratio
+    (right.to_f - left.to_f) / (bottom.to_f - top.to_f) * template.aspect_ratio
   end
 
   def area

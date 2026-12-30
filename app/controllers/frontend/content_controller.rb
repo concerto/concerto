@@ -2,8 +2,6 @@ class Frontend::ContentController < Frontend::ApplicationController
   before_action :set_field_config
 
   def index
-    @position = Position.find(params[:position_id])
-
     @content = fetch_pinned_content || fetch_subscription_content
 
     logger.debug "Found #{@content.count} content to render in #{@screen.name}'s #{@field.name} field"
@@ -19,10 +17,10 @@ class Frontend::ContentController < Frontend::ApplicationController
 
   def set_field_config
     @screen = Screen
-      .includes(:field_configs, template: [ :positions, { image_attachment: :blob } ])
+      .includes(:field_configs, :subscriptions, template: [ :positions, { image_attachment: :blob } ])
       .find(params[:screen_id])
     @field = Field.find(params[:field_id])
-    @field_config = FieldConfig.find_by(screen: @screen, field: @field)
+    @field_config = @screen.field_configs.find { |config| config.field_id == @field.id }
   end
 
   def fetch_pinned_content

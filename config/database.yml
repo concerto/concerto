@@ -35,6 +35,7 @@ production:
     <<: *default
     database: storage/production_queue.sqlite3
     migrations_paths: db/queue_migrate
+    max_connections: <%= [ENV.fetch("RAILS_MAX_THREADS") { 5 }.to_i, 5].max %>
   cable:
     <<: *default
     database: storage/production_cable.sqlite3
