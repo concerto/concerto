@@ -34,6 +34,14 @@ class VideoTest < ActiveSupport::TestCase
     assert_not @vimeo_video.fit_score(positions(:narrow_rail)).positive?, positions(:narrow_rail).aspect_ratio
   end
 
+  test "fit_score uses fill fraction without an aspect-ratio cliff" do
+    position = Struct.new(:aspect_ratio)
+
+    assert_in_delta 1.0, @youtube_video.fit_score(position.new(16.0 / 9.0)), 1e-6
+    assert @youtube_video.fit_score(position.new(0.5)).positive?, "3.5x mismatch should still render"
+    assert_equal 0.0, @youtube_video.fit_score(position.new(0.1))
+  end
+
   test "extracts video id from youtube url" do
     assert_equal "eT4OAYjzV-s", @youtube_video.video_id
   end

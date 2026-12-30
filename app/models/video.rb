@@ -70,23 +70,22 @@ class Video < Content
     end
   end
 
-  # Allow videos in positions whose aspect ratio is within 4x of the video's
-  # own, mirroring Graphic#fit_score. 4x keeps tickers and other extreme
-  # banner shapes out while still allowing cross-orientation placement (e.g. a
-  # 9:16 short in a 16:9 main), which is OK because the player letterboxes to
-  # fit. A tighter 2x-3x bound is more shape-aware but rejects useful
-  # cross-orientation cases.
-  ASPECT_RATIO_TOLERANCE = 4.0
+  # Mirrors Graphic#fit_score: below this fill fraction a position reads as a
+  # mistake rather than a poor fit, and the score falls away gently above it.
+  FILL_MINIMUM = 0.15
+  FILL_FALLOFF = 0.75
 
-  # Score how well a video fits a position by aspect ratio: an exact match
-  # scores 1.0, decaying to 0.0 at the edges of the tolerance window.
+  # Score how well a video fits a position by the share of the box it fills
+  # when letterboxed. There is no hard aspect-ratio window; only positions
+  # where the video would cover less than FILL_MINIMUM are excluded.
   def fit_score(position)
     width, height = effective_aspect_ratio.split("/").map(&:to_f)
-    ratio = (width / height) / position.aspect_ratio
+    relative = (width / height) / position.aspect_ratio
+    fill = relative > 1.0 ? 1.0 / relative : relative
 
-    return 0.0 unless ratio.between?(1.0 / ASPECT_RATIO_TOLERANCE, ASPECT_RATIO_TOLERANCE)
+    return 0.0 if fill < FILL_MINIMUM
 
-    1.0 - Math.log2(ratio).abs / Math.log2(ASPECT_RATIO_TOLERANCE)
+    fill**FILL_FALLOFF
   end
 
   def video_id
