@@ -15,13 +15,18 @@
     <%= tag.meta name: "apple-mobile-web-app-title", content: "Concerto" %>
     <%= tag.link rel: "apple-touch-icon", href: "/apple-touch-icon.png" %>
 
-    <%= vite_client_tag %>
-    <%= vite_javascript_tag 'player' %>
-    <%# Fallback SystemJS bundle for older signage browsers: loaded via %>
-    <%# <script nomodule> on browsers with no ES modules at all (Chrome 53, %>
-    <%# #1927), and via plugin-legacy's dynamic fallback on browsers that have %>
-    <%# modules but not modern syntax (Chrome 79 WebOS, #1967). %>
-    <%= vite_legacy_player_tags 'player' %>
+    <% if params[:legacy] == "1" %>
+      <%# Force the SystemJS legacy bundle in modern browsers for legacy tests. %>
+      <%= vite_legacy_player_tags 'player', force: true %>
+    <% else %>
+      <%= vite_client_tag %>
+      <%= vite_javascript_tag 'player' %>
+      <%# Fallback SystemJS bundle for older signage browsers: loaded via %>
+      <%# <script nomodule> on browsers with no ES modules at all (Chrome 53, %>
+      <%# #1927), and via plugin-legacy's dynamic fallback on browsers that have %>
+      <%# modules but not modern syntax (Chrome 79 WebOS, #1967). %>
+      <%= vite_legacy_player_tags 'player' %>
+    <% end %>
     <style>
       html, body, #screen {
         height: 100%;

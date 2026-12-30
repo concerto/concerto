@@ -63,6 +63,17 @@ class Frontend::PlayerControllerTest < ActionDispatch::IntegrationTest
       "detector must precede the fallback in document order"
   end
 
+  test "legacy=1 forces the SystemJS bundle without the modern bootstrap" do
+    get "/frontend/#{@screen.id}", params: { legacy: "1" }
+    assert_response :success
+
+    assert_select "script[id=?][src]:not[nomodule]", Frontend::PlayerHelper::LEGACY_POLYFILL_ID
+    assert_select "script[id=?][data-src*=?]:not[nomodule]",
+      Frontend::PlayerHelper::LEGACY_ENTRY_ID, "player-legacy"
+    assert_not_includes response.body, Frontend::PlayerHelper::DETECT_MODERN_BROWSER_CODE
+    assert_not_includes response.body, "vite-client"
+  end
+
   SUPPORTED_USER_AGENTS.each do |name, user_agent|
     test "should show screen with supported browser #{name}" do
       get "/frontend/#{@screen.id}", headers: { "User-Agent" => user_agent }
