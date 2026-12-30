@@ -80,6 +80,22 @@ class ContentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href^='/rich_texts/']", count: 0
   end
 
+  test "index lists active content alphabetically by name" do
+    aardvark = RichText.create!(
+      name: "Aardvark note", text: "Test", duration: 10, user: users(:admin),
+      config: { "render_as" => "plaintext" }
+    )
+    zebra = RichText.create!(
+      name: "Zebra note", text: "Test", duration: 10, user: users(:admin),
+      config: { "render_as" => "plaintext" }
+    )
+
+    get contents_url
+
+    assert_response :success
+    assert_operator response.body.index(rich_text_path(aardvark)), :<, response.body.index(rich_text_path(zebra))
+  end
+
   # Mine scope tests
   test "Mine tab is hidden for anonymous users" do
     get contents_url
