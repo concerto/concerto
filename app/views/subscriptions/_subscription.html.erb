@@ -17,11 +17,17 @@
     <% if policy(subscription).update? %>
       <%= form_with(model: [subscription.screen, subscription], data: { controller: "weight-slider" }, class: "flex-shrink-0 mr-2") do |form| %>
         <div class="w-48">
+          <div class="flex items-center justify-between mb-0.5">
+            <span class="text-xs text-neutral-500">Display frequency</span>
+            <span class="text-xs text-neutral-500" data-weight-slider-target="label"></span>
+          </div>
           <div class="flex items-center space-x-2">
             <span class="text-xs text-neutral-500">Low</span>
             <%= range_field_tag nil, nil,
                 min: 1,
                 max: 5,
+                aria: { label: "Display frequency for #{subscription.feed.name}: low to high" },
+                title: "How often this feed appears in the rotation (low to high)",
                 class: "flex-1 h-1.5 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-brand",
                 data: {
                   weight_slider_target: "slider",
@@ -30,9 +36,6 @@
             <span class="text-xs text-neutral-500">High</span>
           </div>
           <%= form.hidden_field :weight, value: subscription.weight, data: { weight_slider_target: "weightInput" } %>
-          <p class="text-xs text-neutral-500 mt-0.5 text-center">
-            <span data-weight-slider-target="label"></span>
-          </p>
         </div>
       <% end %>
     <% end %>
