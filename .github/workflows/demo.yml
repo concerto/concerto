@@ -37,6 +37,7 @@ jobs:
       - name: Build and push image
         run: bin/kamal build push
         env:
+          KAMAL_IMAGE: concerto/concerto-demo
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           SECRET_KEY_BASE: ${{ secrets.SECRET_KEY_BASE }}
 
@@ -71,5 +72,6 @@ jobs:
       - name: Deploy
         run: bin/kamal deploy --skip-push
         env:
+          KAMAL_IMAGE: concerto/concerto-demo
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           SECRET_KEY_BASE: ${{ secrets.SECRET_KEY_BASE }}

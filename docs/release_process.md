@@ -46,12 +46,20 @@ git tag -a v<version> -m "v<version>"
 git push origin v<version>
 ```
 
-This triggers the release workflow which builds multi-arch Docker images (amd64 + arm64) and pushes them to GHCR tagged as `<version>`.
+This triggers the release workflow, which builds multi-arch Docker images (amd64 + arm64) and pushes them to GHCR tagged as `<version>`. If the tag is a stable version (for example `v3.0.0`, with no prerelease suffix), the workflow also promotes that multi-arch image to `latest`. Prerelease tags (for example `v3.0.0-rc.1`) only receive their version tag and never move `latest`.
 
 ## 7. Create the GitHub release
+
+For a stable release:
+
+```
+gh release create v<version> --title "v<version>" --generate-notes
+```
+
+For a prerelease:
 
 ```
 gh release create v<version> --title "v<version>" --prerelease --generate-notes
 ```
 
-Add `--draft` if you want to review the generated notes before publishing.
+Add `--draft` if you want to review the generated notes before publishing. Demo deployments from `main` use the separate `ghcr.io/concerto/concerto-demo` image and do not overwrite release tags.
