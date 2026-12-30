@@ -13,7 +13,7 @@ class ContentsController < ApplicationController
     contents_scope = base_content_scope
     contents_scope = contents_scope.where(id: Search.matching_ids(@query, Content)) if @query.present?
 
-    @contents = policy_scope(contents_scope).includes(:submissions)
+    @contents = policy_scope(contents_scope).includes(:submissions).order(:name)
   end
 
   # GET /contents/new
