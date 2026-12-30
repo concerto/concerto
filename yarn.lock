@@ -1248,17 +1248,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@eslint-community/eslint-utils@npm:^4.10.1":
-  version: 4.10.1
-  resolution: "@eslint-community/eslint-utils@npm:4.10.1"
-  dependencies:
-    eslint-visitor-keys: "npm:^3.4.3"
-  peerDependencies:
-    eslint: ^6.0.0 || ^7.0.0 || >=8.0.0
-  checksum: 10c0/b514586655698bc6b74db72a496c77e813c78b63e36a83429845ac7057dd77113b0b6c31e6e590d5baaeee2abae6ea22363a41209bcafa078d895ab83ce83011
-  languageName: node
-  linkType: hard
-
 "@eslint-community/eslint-utils@npm:^4.8.0, @eslint-community/eslint-utils@npm:^4.9.1":
   version: 4.9.1
   resolution: "@eslint-community/eslint-utils@npm:4.9.1"
@@ -1709,11 +1698,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stylistic/eslint-plugin@npm:^6.1.0":
-  version: 6.1.0
-  resolution: "@stylistic/eslint-plugin@npm:6.1.0"
+"@stylistic/eslint-plugin@npm:^6.1.1":
+  version: 6.1.1
+  resolution: "@stylistic/eslint-plugin@npm:6.1.1"
   dependencies:
-    "@eslint-community/eslint-utils": "npm:^4.10.1"
     "@typescript-eslint/types": "npm:^8.74.0"
     "@typescript-eslint/visitor-keys": "npm:^8.74.0"
     espree: "npm:^11.2.0"
@@ -1726,7 +1714,7 @@ __metadata:
       optional: true
     oxlint:
       optional: true
-  checksum: 10c0/4f726b44e3c74ed7ec3f66cf84405ebe5c02f74e94680dee7a4e84dfe52831814b275e9225dde5df059b5dd1516506c17be84a7c156f2c7d1d4cca9ac48c59fe
+  checksum: 10c0/dd342effb2fa21de6957e7d3019853410811dd837d30bba617840123efb0b5e8d0892819d8ed8d445e11f9764845656a2910462cd90cab4714977e41b1ef6ade
   languageName: node
   linkType: hard
 
@@ -3797,7 +3785,7 @@ __metadata:
   resolution: "root-workspace-0b6124@workspace:."
   dependencies:
     "@eslint/js": "npm:^10.0.1"
-    "@stylistic/eslint-plugin": "npm:^6.1.0"
+    "@stylistic/eslint-plugin": "npm:^6.1.1"
     "@vitejs/plugin-legacy": "npm:^8.2.5"
     "@vitejs/plugin-vue": "npm:^6.1.2"
     "@vue/test-utils": "npm:^2.6.0"
