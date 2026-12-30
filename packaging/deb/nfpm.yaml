@@ -27,6 +27,7 @@ overrides:
       - libvips42t64 | libvips42
       - libyaml-0-2
       - sqlite3
+      - tzdata
       - zlib1g
 
 scripts:
