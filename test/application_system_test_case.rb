@@ -73,4 +73,26 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     super
     FileUtils.rm_rf(ActiveStorage::Blob.service.root)
   end
+
+  private
+
+  # Waits for every <img> matching +selector+ to finish loading and claim its
+  # layout height. ActiveStorage variants (such as Graphic's :preview) are
+  # generated on demand and images without explicit dimensions start at 0px, so
+  # an image finishing mid-click can shift action buttons down and slide a
+  # different link under Selenium's pointer.
+  def assert_images_loaded(selector = "main img", wait: 5)
+    assert_selector(selector, wait: wait)
+    page.document.synchronize(wait) do
+      loaded = page.evaluate_script(<<~JS, selector)
+        (function(sel) {
+          const imgs = Array.from(document.querySelectorAll(sel));
+          return imgs.length > 0 && imgs.every(function(img) {
+            return img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().height > 0;
+          });
+        })(arguments[0])
+      JS
+      raise Capybara::ExpectationNotMet, "Expected images matching #{selector.inspect} to finish loading" unless loaded
+    end
+  end
 end

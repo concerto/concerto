@@ -41,6 +41,7 @@ class TemplatesTest < ApplicationSystemTestCase
     click_on "Save Template"
 
     assert_text "Template was successfully created"
+    assert_images_loaded
     click_on "Back"
     assert_selector "h1", text: "All Templates"
   end
