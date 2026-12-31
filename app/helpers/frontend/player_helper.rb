@@ -15,14 +15,14 @@ module Frontend::PlayerHelper
   LEGACY_ENTRY_ID = "vite-legacy-entry"
 
   # Reads the URL from the entry tag's data-src, so this stays a constant string.
-  SYSTEM_JS_INLINE_CODE = "System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))"
+  SYSTEM_JS_INLINE_CODE = "!function(){var e=document.getElementById('vite-legacy-entry');if(!e||\"SCRIPT\"!=e.tagName)for(var t=document.getElementsByTagName(\"script\"),n=t.length;n--;){if(t[n].id=='vite-legacy-entry'){e=t[n];break}}System.import(e.getAttribute('data-src'))}()"
 
   # Throws on old browsers, leaving __vite_is_modern_browser unset. That error is
   # by design: it is the one from #1967, and only a bug if nothing catches it.
   DETECT_MODERN_BROWSER_CODE = "import'data:text/javascript,if(!import.meta.resolve)throw Error(\"import.meta.resolve not supported\")';import.meta.url;import(\"_\").catch(()=>1);(async function*(){})().next();window.__vite_is_modern_browser=true"
 
   # No flag set means load the SystemJS polyfills and the legacy entry by hand.
-  DYNAMIC_FALLBACK_INLINE_CODE = "!function(){if(window.__vite_is_modern_browser)return;console.warn(\"vite: loading legacy chunks, syntax error above and the same error below should be ignored\");var e=document.getElementById(\"vite-legacy-polyfill\"),n=document.createElement(\"script\");n.src=e.src,n.onload=function(){System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))},document.body.appendChild(n)}();"
+  DYNAMIC_FALLBACK_INLINE_CODE = "!function(){if(window.__vite_is_modern_browser===true)return;console.warn(\"vite: loading legacy chunks, syntax error above and the same error below should be ignored\");var e=document.getElementById(\"vite-legacy-polyfill\");if(!e||\"SCRIPT\"!=e.tagName)for(var t=document.getElementsByTagName(\"script\"),n=t.length;n--;){if(t[n].id=='vite-legacy-polyfill'){e=t[n];break}}var s=document.createElement(\"script\");s.src=e.src,s.onload=function(){!function(){var e=document.getElementById('vite-legacy-entry');if(!e||\"SCRIPT\"!=e.tagName)for(var t=document.getElementsByTagName(\"script\"),n=t.length;n--;){if(t[n].id=='vite-legacy-entry'){e=t[n];break}}System.import(e.getAttribute('data-src'))}()},document.body.appendChild(s)}();"
 
   # Public: Renders the complete tag set for one entrypoint. The detector must
   # precede the fallback so the flag is set before it is read.
