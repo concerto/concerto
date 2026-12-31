@@ -11,11 +11,28 @@ class Frontend::ContentController < Frontend::ApplicationController
     @screen.record_heartbeat!
 
     response.headers["X-Config-Version"] = @screen.config_version
+    set_preview_cache_headers
 
-    render json: @content
+    render json: @content.map { |item|
+      item.is_a?(RichText) ? item.as_json(sanitize_html: signed_in_viewer?) : item.as_json
+    }
   end
 
   private
+
+  def signed_in_viewer?
+    return @signed_in_viewer if defined?(@signed_in_viewer)
+
+    warden = request.env["warden"]
+    @signed_in_viewer = warden&.authenticate(scope: :user).present?
+  end
+
+  def set_preview_cache_headers
+    vary = response.headers["Vary"].to_s.split(",").map(&:strip).reject(&:blank?)
+    vary << "Cookie" unless vary.any? { |header| header.casecmp?("Cookie") }
+    response.headers["Vary"] = vary.join(", ")
+    response.headers["Cache-Control"] = "private, no-store" if signed_in_viewer?
+  end
 
   def set_field_config
     @screen = Screen

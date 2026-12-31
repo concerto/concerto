@@ -12,6 +12,8 @@ class Frontend::PlayerController < ActionController::Base
 
   # GET /frontend/1
   def show
+    @signed_in_preview = user_signed_in?
+    set_preview_cache_headers
     render layout: false
   end
 
@@ -19,5 +21,12 @@ class Frontend::PlayerController < ActionController::Base
   # Use callbacks to share common setup or constraints between actions.
   def set_screen
     @screen = Screen.find(params[:id])
+  end
+
+  def set_preview_cache_headers
+    vary = response.headers["Vary"].to_s.split(",").map(&:strip).reject(&:blank?)
+    vary << "Cookie" unless vary.any? { |header| header.casecmp?("Cookie") }
+    response.headers["Vary"] = vary.join(", ")
+    response.headers["Cache-Control"] = "private, no-store" if @signed_in_preview
   end
 end

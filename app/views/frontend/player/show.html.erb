@@ -3,7 +3,6 @@
   <head>
     <title>Concerto Player</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
     <%# PWA Configuration %>
@@ -33,5 +32,65 @@
   </head>
   <body>
     <div id="screen" data-api-url="<%= frontend_screen_url(@screen.id, format: :json) %>"></div>
+    <% if @signed_in_preview %>
+      <style>
+        #preview-mode-banner {
+          position: fixed;
+          bottom: 12px;
+          right: 12px;
+          z-index: 9999;
+          background: rgba(17, 24, 39, 0.9);
+          color: #f9fafb;
+          font-family: system-ui, -apple-system, sans-serif;
+          font-size: 13px;
+          max-width: 420px;
+          border-radius: 8px;
+          padding: 10px 14px;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+        #preview-mode-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 9999px;
+          background: #f59e0b;
+          flex-shrink: 0;
+        }
+        #preview-mode-dismiss {
+          background: transparent;
+          border: none;
+          color: #d1d5db;
+          cursor: pointer;
+          font-size: 18px;
+          line-height: 1;
+          padding: 0 2px;
+          margin-left: auto;
+          flex-shrink: 0;
+        }
+        #preview-mode-dismiss:hover {
+          color: #ffffff;
+        }
+      </style>
+      <div id="preview-mode-banner" data-preview-mode="sanitized" role="status">
+        <span id="preview-mode-dot" aria-hidden="true"></span>
+        <span>Signed-in preview: active HTML &amp; scripts are disabled for safety. Open in a private window for full kiosk mode.</span>
+        <button type="button" id="preview-mode-dismiss" aria-label="Dismiss preview notice">&times;</button>
+      </div>
+      <script>
+        (function() {
+          var btn = document.getElementById("preview-mode-dismiss");
+          var banner = document.getElementById("preview-mode-banner");
+          if (btn && banner) {
+            btn.addEventListener("click", function() {
+              if (banner.parentNode) {
+                banner.parentNode.removeChild(banner);
+              }
+            });
+          }
+        })();
+      </script>
+    <% end %>
   </body>
 </html>

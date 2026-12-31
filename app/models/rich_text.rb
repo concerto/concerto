@@ -14,9 +14,17 @@ class RichText < Content
     validate :render_as_must_be_string
 
     def as_json(options = {})
-        super(options).merge({
+        sanitize_html = options.is_a?(Hash) && options[:sanitize_html]
+        super_options = options.is_a?(Hash) ? options.except(:sanitize_html) : {}
+        rendered_text = if html? && sanitize_html && !text.nil?
+            ActionController::Base.helpers.sanitize(text).to_s
+        else
+            text
+        end
+
+        super(super_options).merge({
             render_as: render_as,
-            text: text
+            text: rendered_text
         })
     end
 
