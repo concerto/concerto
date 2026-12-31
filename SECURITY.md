@@ -15,8 +15,7 @@ Please **do not** open public GitHub issues for unpatched security vulnerabiliti
 
 Instead, report vulnerabilities privately to the project maintainers:
 
-- If GitHub Private Vulnerability Reporting is enabled on the repository, submit a report through the **Security → Advisories → Report a vulnerability** tab.
-- Otherwise, contact the maintainers privately via the email address listed in the repository's maintainer contact information.
+- Submit a report through GitHub Private Vulnerability Reporting via the **Security → Advisories → Report a vulnerability** tab.
 
 Please include:
 
@@ -31,7 +30,7 @@ Several behaviors in Concerto are deliberate design choices for digital signage 
 ### Group Roles & Moderation Auto-Approval (`#2085`, `#2095`)
 
 - Groups are created by System Administrators, and group memberships are managed exclusively by Group Administrators or System Administrators (users cannot self-join groups).
-- Every member of a feed's group is a **trusted moderator** of that feed (see `SubmissionPolicy#moderate?`). Auto-approving submissions created by members of a feed's group reflects that existing moderation role rather than a moderation bypass.
+- Every member of a feed's group is a **trusted moderator** of that feed (see `SubmissionPolicy#moderate?`). Auto-approving submissions created by members of a feed's group lets feed owners publish their own content without going through moderation—for example, allowing a school administrator to post announcements directly without someone else having to approve them—reflecting their existing moderation role rather than a bypass.
 - Non-member auto-approval on `RssFeed` and `RemoteFeed` was fixed in `#2085` / `#2095`; only system-user submissions and feed group members auto-approve.
 - **Operator guidance:** Do not assign feeds to the `All Registered Users` group unless every registered user on the instance is trusted to publish to and moderate that feed.
 
@@ -42,7 +41,7 @@ Several behaviors in Concerto are deliberate design choices for digital signage 
   - Creating a feed requires **Group Admin** permissions; editing an existing feed URL requires **Group Member** permissions.
   - Only absolute `http://` and `https://` URLs are accepted, and every redirect hop is re-validated against this requirement.
   - Requests enforce connection/read timeouts, a redirect hop limit (`MAX_REDIRECTS = 5`), streaming response byte-size caps, and `Nokogiri::XML { |c| c.nonet }` parsing for RSS feeds.
-  - `RemoteFeed` URLs (which may contain API tokens) are hidden from users without edit permission on both show endpoints and `/feeds.json` (`#2084`, `#2095`).
+  - `RemoteFeed` URLs (which may contain API tokens) are hidden from users without edit permission (`#2084`, `#2095`). Please report any endpoint that exposes a `RemoteFeed` URL or token to unauthorized users.
 - **Operator guidance:** In cloud environments that expose metadata services or internal HTTP admin endpoints, use network-level egress controls (firewall rules, proxy allowlists) and require IMDSv2 (or disable instance metadata access for the container).
 
 ### Unsanitized HTML in `RichText` on Unauthenticated Signage Players (`#1759`, `#2083`, `#2095`)
