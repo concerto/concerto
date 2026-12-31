@@ -22,6 +22,7 @@ class GraphicsTest < ApplicationSystemTestCase
     click_on "Save Graphic"
 
     assert_text "Graphic was successfully created"
+    assert_images_loaded
     click_on "Back"
     assert_selector "h1", text: "Active Content"
   end
@@ -30,6 +31,7 @@ class GraphicsTest < ApplicationSystemTestCase
     sign_in @user
 
     visit graphic_url(@graphic)
+    assert_images_loaded
     click_on "Edit this graphic", match: :first
 
     fill_in "Duration", with: @graphic.duration
@@ -42,6 +44,7 @@ class GraphicsTest < ApplicationSystemTestCase
     click_on "Save Graphic"
 
     assert_text "Graphic was successfully updated"
+    assert_images_loaded
     click_on "Back"
     assert_selector "h1", text: "Active Content"
   end
@@ -50,6 +53,7 @@ class GraphicsTest < ApplicationSystemTestCase
     sign_in @user
 
     visit graphic_url(@graphic)
+    assert_images_loaded
     accept_confirm do
       click_on "Delete this graphic", match: :first
     end
