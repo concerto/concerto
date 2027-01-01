@@ -1,0 +1,203 @@
+name: Debian Package
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Optional package version override (leading 'v' is stripped)
+        required: false
+        type: string
+        default: ''
+  schedule:
+    # Weekly drift check against upstream Debian/Ubuntu base images and packages.
+    - cron: '0 6 * * 1'
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/deb.yml'
+      - '.github/workflows/release.yml'
+      - 'Gemfile'
+      - 'Gemfile.lock'
+      - '.ruby-version'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'vite.config.ts'
+      - 'Dockerfile'
+      - 'config/database.yml'
+      - 'config/storage.yml'
+      - 'config/environments/production.rb'
+      - 'config/puma.rb'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deb-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NFPM_VERSION: '2.43.1'
+
+jobs:
+  lint:
+    name: Lint packaging scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Run shellcheck
+        run: |
+          shellcheck \
+            packaging/deb/build.sh \
+            packaging/deb/test-deb.sh \
+            packaging/deb/scripts/*.sh \
+            packaging/deb/bin/*
+
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Expose GitHub Runtime for cache
+        uses: crazy-max/ghaction-github-runtime@v4
+
+      - name: Install nfpm
+        run: |
+          curl -fsSL -o /tmp/nfpm.deb \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_${{ matrix.arch }}.deb"
+          sudo dpkg -i /tmp/nfpm.deb
+          rm -f /tmp/nfpm.deb
+          nfpm --version
+
+      - name: Build and statically validate .deb
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ inputs.version }}
+          DOCKER_BUILDX_EXTRA_ARGS: --cache-from type=gha,scope=deb-${{ matrix.arch }} --cache-to type=gha,mode=max,scope=deb-${{ matrix.arch }}
+        run: packaging/deb/build.sh
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: concerto-deb-${{ matrix.arch }}
+          path: tmp/deb/concerto_*.deb
+          if-no-files-found: error
+
+  test-containers:
+    name: Test (${{ matrix.arch }} / ${{ matrix.distro }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            distro: debian:12-slim
+          - arch: amd64
+            runner: ubuntu-latest
+            distro: debian:13-slim
+          - arch: amd64
+            runner: ubuntu-latest
+            distro: ubuntu:24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            distro: debian:12-slim
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            distro: ubuntu:24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download .deb artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: concerto-deb-${{ matrix.arch }}
+          path: tmp/deb
+
+      - name: Run clean-install, functional, upgrade, and purge tests
+        run: |
+          deb_file="$(ls tmp/deb/concerto_*.deb)"
+          docker run --rm \
+            -v "$PWD/packaging/deb:/test:ro" \
+            -v "$PWD/tmp/deb:/pkg:ro" \
+            "${{ matrix.distro }}" \
+            /test/test-deb.sh "/pkg/$(basename "$deb_file")"
+
+  test-systemd:
+    name: Test systemd (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Download .deb artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: concerto-deb-${{ matrix.arch }}
+          path: tmp/deb
+
+      - name: Install .deb on runner VM
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./tmp/deb/concerto_*.deb
+
+      - name: Verify systemd unit
+        run: systemd-analyze verify /lib/systemd/system/concerto.service
+
+      - name: Verify service starts and responds on /up
+        run: |
+          for i in $(seq 1 60); do
+            if systemctl is-active --quiet concerto && curl -sf http://127.0.0.1:3000/up >/dev/null; then
+              echo "concerto is active and healthy after ${i} checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::concerto service failed to become healthy"
+          exit 1
+
+      - name: Verify restart succeeds
+        run: |
+          sudo systemctl restart concerto
+          for i in $(seq 1 30); do
+            if systemctl is-active --quiet concerto && curl -sf http://127.0.0.1:3000/up >/dev/null; then
+              echo "concerto restarted cleanly"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::concerto service failed to recover after restart"
+          exit 1
+
+      - name: Dump service logs on failure
+        if: failure()
+        run: |
+          systemctl status concerto --no-pager || true
+          sudo journalctl -u concerto --no-pager -n 200 || true
+
+      - name: Remove package
+        if: always()
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y concerto || true

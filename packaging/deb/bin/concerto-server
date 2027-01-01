@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -z "${LD_PRELOAD:-}" ]; then
+  jemalloc="/usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2"
+  if [ -r "$jemalloc" ]; then
+    export LD_PRELOAD="$jemalloc"
+  fi
+fi
+
+cd /opt/concerto/app
+exec /opt/concerto/ruby/bin/bundle exec ./bin/thrust ./bin/rails server

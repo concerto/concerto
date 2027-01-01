@@ -1,0 +1,48 @@
+[Unit]
+Description=Concerto 3 Digital Signage Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=concerto
+Group=concerto
+WorkingDirectory=/opt/concerto/app
+
+Environment=RAILS_ENV=production
+Environment=BUNDLE_DEPLOYMENT=1
+Environment=BUNDLE_PATH=/opt/concerto/bundle
+Environment=BUNDLE_WITHOUT=development:test
+Environment=PATH=/opt/concerto/ruby/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Load auto-generated SECRET_KEY_BASE first so concerto.env can override it.
+EnvironmentFile=-/etc/concerto/secret.env
+EnvironmentFile=/etc/concerto/concerto.env
+
+StateDirectory=concerto concerto/storage
+StateDirectoryMode=0750
+CacheDirectory=concerto concerto/tmp concerto/log
+CacheDirectoryMode=0750
+
+# Allow binding to port 80 when HTTP_PORT=80 is configured in concerto.env.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+ExecStartPre=/opt/concerto/bin/concerto-prepare
+ExecStart=/opt/concerto/bin/concerto-server
+
+Restart=on-failure
+RestartSec=5
+# Allow extra time for initial db:prepare / migrations on slower ARM devices.
+TimeoutStartSec=180
+TimeoutStopSec=30
+
+# Sandboxing
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/concerto /var/cache/concerto
+
+[Install]
+WantedBy=multi-user.target
