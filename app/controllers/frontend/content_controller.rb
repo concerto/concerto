@@ -1,4 +1,6 @@
 class Frontend::ContentController < Frontend::ApplicationController
+  include FrontendPreviewSafety
+
   before_action :set_field_config
 
   def index
@@ -11,8 +13,11 @@ class Frontend::ContentController < Frontend::ApplicationController
     @screen.record_heartbeat!
 
     response.headers["X-Config-Version"] = @screen.config_version
+    set_preview_cache_headers
 
-    render json: @content
+    render json: @content.map { |item|
+      item.is_a?(RichText) ? item.as_json(sanitize_html: signed_in_viewer?) : item.as_json
+    }
   end
 
   private

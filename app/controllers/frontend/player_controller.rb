@@ -1,4 +1,6 @@
 class Frontend::PlayerController < ActionController::Base
+  include FrontendPreviewSafety
+
   # The player supports older browsers which are compatible with its features.
   # This should be kept in-sync with vite.config.ts's plugin-legacy targets:
   # the chrome floor matches the legacy `targets`, the rest match `modernTargets`.
@@ -12,6 +14,8 @@ class Frontend::PlayerController < ActionController::Base
 
   # GET /frontend/1
   def show
+    @signed_in_preview = signed_in_viewer?
+    set_preview_cache_headers
     render layout: false
   end
 

@@ -27,6 +27,38 @@ class Frontend::PlayerControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "never includes csrf meta tags" do
+    get "/frontend/#{@screen.id}"
+    assert_response :success
+    assert_select 'meta[name="csrf-token"]', count: 0
+    assert_select 'meta[name="csrf-param"]', count: 0
+
+    sign_in users(:admin)
+    get "/frontend/#{@screen.id}"
+    assert_response :success
+    assert_select 'meta[name="csrf-token"]', count: 0
+    assert_select 'meta[name="csrf-param"]', count: 0
+  end
+
+  test "unauthenticated player omits preview notice and varies on Cookie" do
+    get "/frontend/#{@screen.id}"
+    assert_response :success
+    assert_select '[data-preview-mode="sanitized"]', count: 0
+    assert_includes response.headers["Vary"].to_s.split(",").map(&:strip), "Cookie"
+  end
+
+  test "signed-in player shows dismissible preview notice and sets no-store cache headers" do
+    sign_in users(:admin)
+    get "/frontend/#{@screen.id}"
+    assert_response :success
+    assert_select '[data-preview-mode="sanitized"]', count: 1
+    assert_select "#preview-mode-dismiss", count: 1
+    assert_includes response.headers["Vary"].to_s.split(",").map(&:strip), "Cookie"
+    cache_control = response.headers["Cache-Control"].to_s
+    assert_includes cache_control, "private"
+    assert_includes cache_control, "no-store"
+  end
+
   test "renders the legacy SystemJS fallback bundle for old browsers" do
     # Frontend::PlayerHelper must resolve the manifest and emit <script
     # nomodule> tags so browsers without native ES modules (e.g. Chrome 53 on

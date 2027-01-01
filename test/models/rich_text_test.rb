@@ -175,4 +175,39 @@ class RichTextTest < ActiveSupport::TestCase
       assert_equal 1.0, embed.fit_score(position)
     end
   end
+
+  test "as_json returns raw HTML by default" do
+    raw_html = '<p><strong>Hello</strong></p><img src="x" onerror="alert(1)"><script>alert(2)</script>'
+    rich_text = RichText.new(text: raw_html, config: { render_as: "html" })
+
+    assert_equal raw_html, rich_text.as_json[:text]
+    assert_equal raw_html, rich_text.as_json(nil)[:text]
+  end
+
+  test "as_json sanitizes active HTML when sanitize_html is true" do
+    raw_html = '<p><strong>Safe</strong> <a href="javascript:alert(1)">Link</a></p>' \
+               '<script>alert(1)</script><img src="x" onerror="alert(1)"><svg onload="alert(1)"></svg>'
+    rich_text = RichText.new(text: raw_html, config: { render_as: "html" })
+
+    json = rich_text.as_json(sanitize_html: true)
+    assert_includes json[:text], "<p><strong>Safe</strong>"
+    assert_not_includes json[:text], "<script"
+    assert_not_includes json[:text], "onerror"
+    assert_not_includes json[:text], "<svg"
+    assert_not_includes json[:text], "javascript:"
+    assert_not json.key?(:sanitize_html)
+  end
+
+  test "as_json leaves plaintext untouched when sanitize_html is true" do
+    raw_text = "2 < 3 && <script>x</script>"
+    rich_text = RichText.new(text: raw_text, config: { render_as: "plaintext" })
+
+    assert_equal raw_text, rich_text.as_json(sanitize_html: true)[:text]
+  end
+
+  test "as_json handles nil text when sanitize_html is true" do
+    rich_text = RichText.new(text: nil, config: { render_as: "html" })
+
+    assert_nil rich_text.as_json(sanitize_html: true)[:text]
+  end
 end

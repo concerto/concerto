@@ -432,6 +432,107 @@ class Frontend::ContentControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "unauthenticated request returns raw HTML for subscribed and pinned rich text with Vary Cookie" do
+    setup_subscription_scenario
+    raw_html = '<p><strong>Hello</strong></p><img src="x" onerror="alert(1)"><script>alert(2)</script>'
+    subscribed = create_richtext(raw_html, render_as: "html")
+
+    get frontend_content_url(screen_id: @screen.id, field_id: @field.id, position_id: @position.id)
+    assert_response :success
+    assert_includes response.headers["Vary"].to_s.split(",").map(&:strip), "Cookie"
+    item = response.parsed_body.find { |c| c["id"] == subscribed.id }
+    assert_equal raw_html, item["text"]
+
+    pinned = RichText.create!(
+      name: "Pinned HTML",
+      text: raw_html,
+      user: users(:admin),
+      duration: 10,
+      config: { render_as: "html" }
+    )
+    FieldConfig.create!(screen: @screen, field: @field, pinned_content: pinned)
+
+    get frontend_content_url(screen_id: @screen.id, field_id: @field.id, position_id: @position.id)
+    assert_response :success
+    assert_includes response.headers["Vary"].to_s.split(",").map(&:strip), "Cookie"
+    assert_equal raw_html, response.parsed_body.first["text"]
+  end
+
+  test "signed-in requests sanitize HTML rich text and leave plaintext untouched" do
+    setup_subscription_scenario
+    raw_html = '<p><strong>Safe</strong> <a href="javascript:alert(1)">Link</a></p>' \
+               '<script>alert(1)</script><img src="x" onerror="alert(1)"><svg onload="alert(1)"></svg>'
+    raw_plain = "2 < 3 && <script>x</script>"
+    html_content = create_richtext(raw_html, render_as: "html")
+    plain_content = create_richtext(raw_plain, render_as: "plaintext")
+
+    [ users(:admin), users(:regular) ].each do |viewer|
+      sign_in viewer
+
+      get frontend_content_url(screen_id: @screen.id, field_id: @field.id, position_id: @position.id)
+      assert_response :success
+      assert_includes response.headers["Vary"].to_s.split(",").map(&:strip), "Cookie"
+      cache_control = response.headers["Cache-Control"].to_s
+      assert_includes cache_control, "private"
+      assert_includes cache_control, "no-store"
+
+      html_item = response.parsed_body.find { |c| c["id"] == html_content.id }
+      plain_item = response.parsed_body.find { |c| c["id"] == plain_content.id }
+
+      assert_includes html_item["text"], "<strong>Safe</strong>"
+      assert_not_includes html_item["text"], "<script"
+      assert_not_includes html_item["text"], "onerror"
+      assert_not_includes html_item["text"], "<svg"
+      assert_not_includes html_item["text"], "javascript:"
+      assert_equal raw_plain, plain_item["text"]
+
+      sign_out viewer
+    end
+
+    # Also verify pinned HTML content is sanitized when signed in.
+    FieldConfig.create!(screen: @screen, field: @field, pinned_content: html_content)
+    sign_in users(:admin)
+
+    get frontend_content_url(screen_id: @screen.id, field_id: @field.id, position_id: @position.id)
+    assert_response :success
+    pinned_item = response.parsed_body.first
+    assert_equal html_content.id, pinned_item["id"]
+    assert_includes pinned_item["text"], "<strong>Safe</strong>"
+    assert_not_includes pinned_item["text"], "<script"
+    assert_not_includes pinned_item["text"], "onerror"
+    assert_includes response.headers["Cache-Control"].to_s, "no-store"
+  end
+
+  test "remember-me cookie request sanitizes HTML rich text and sets no-store" do
+    setup_subscription_scenario
+    raw_html = '<p><strong>Remembered</strong></p><img src="x" onerror="alert(1)">'
+    html_content = create_richtext(raw_html, render_as: "html")
+
+    post user_session_url, params: {
+      user: {
+        email: users(:regular).email,
+        password: "password123",
+        remember_me: "1"
+      }
+    }
+    assert cookies["remember_user_token"].present?, "expected remember_user_token cookie to be set"
+
+    # Drop the session cookie so authentication relies solely on remember_user_token.
+    session_key = Rails.application.config.session_options[:key]
+    cookies.delete(session_key) if session_key
+    response.cookies.keys.reject { |k| k == "remember_user_token" }.each { |k| cookies.delete(k) }
+
+    get frontend_content_url(screen_id: @screen.id, field_id: @field.id, position_id: @position.id)
+    assert_response :success
+    assert_includes response.headers["Vary"].to_s.split(",").map(&:strip), "Cookie"
+    assert_includes response.headers["Cache-Control"].to_s, "private"
+    assert_includes response.headers["Cache-Control"].to_s, "no-store"
+
+    item = response.parsed_body.find { |c| c["id"] == html_content.id }
+    assert_includes item["text"], "<strong>Remembered</strong>"
+    assert_not_includes item["text"], "onerror"
+  end
+
   private
 
   # Screen 1 (Template Two) with one feed subscribed to several fields, so the
